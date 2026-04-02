@@ -1,81 +1,45 @@
 -- ============================================
---  SCRIPT SQL - ÉCOLE PRIMAIRE
---  Fichier : database.sql
---  Description : Création de la base de données
---                et de toutes les tables
+--  MIGRATION V3 - ETIA
+--  Absences + Calendrier + Notes/Trimestre + Photo
 -- ============================================
-
--- 1. Création de la base
-CREATE DATABASE IF NOT EXISTS ecole_primaire 
-CHARACTER SET utf8mb4 
-COLLATE utf8mb4_unicode_ci;
-
--- 2. Suppression et recréation propre de l'utilisateur DB
-DROP USER IF EXISTS 'ecole_user'@'localhost';
-CREATE USER 'ecole_user'@'localhost' IDENTIFIED BY 'ecole';
-
--- 3. Attribution des droits
-GRANT ALL PRIVILEGES ON ecole_primaire.* TO 'ecole_user'@'localhost';
-FLUSH PRIVILEGES;
-
--- 4. Utilisation de la base
 USE ecole_primaire;
 
--- ── Table : classe ──────────────────────────
-CREATE TABLE IF NOT EXISTS classe (
-  id      INT AUTO_INCREMENT PRIMARY KEY,
-  libelle VARCHAR(50) NOT NULL
-);
-
--- ── Table : utilisateur ─────────────────────
-CREATE TABLE IF NOT EXISTS utilisateur (
-  id              INT AUTO_INCREMENT PRIMARY KEY,
-  nom             VARCHAR(100) NOT NULL,
-  prenoms         VARCHAR(150) NOT NULL,
-  numero_pere     VARCHAR(20),
-  email_pere      VARCHAR(100),
-  adress          VARCHAR(255),
-  date_naissance  DATE,
-  lieu_naissance  VARCHAR(150),
-  date_creation   DATETIME DEFAULT NOW(),
-  sexe            ENUM('M', 'F'),
-  id_classe       INT,
-  email           VARCHAR(100) NOT NULL UNIQUE,
-  password        VARCHAR(255) NOT NULL,
-  numero_tel      VARCHAR(20),
-  role            ENUM('admin', 'prof', 'eleve') NOT NULL DEFAULT 'eleve',
-  FOREIGN KEY (id_classe) REFERENCES classe(id) ON DELETE SET NULL
-);
-
--- ── Table : matiere ─────────────────────────
-CREATE TABLE IF NOT EXISTS matiere (
-  id        INT AUTO_INCREMENT PRIMARY KEY,
-  nom       VARCHAR(100) NOT NULL,
-  id_classe INT,
-  FOREIGN KEY (id_classe) REFERENCES classe(id) ON DELETE SET NULL
-);
-
--- ── Table : note ────────────────────────────
-CREATE TABLE IF NOT EXISTS note (
+-- ── Table : absence ──────────────────────────
+CREATE TABLE IF NOT EXISTS absence (
   id             INT AUTO_INCREMENT PRIMARY KEY,
-  valeur         DECIMAL(5, 2) NOT NULL CHECK (valeur >= 0 AND valeur <= 20),
-  id_utilisateur INT NOT NULL,
-  id_matiere     INT NOT NULL,
-  FOREIGN KEY (id_utilisateur) REFERENCES utilisateur(id) ON DELETE CASCADE,
-  FOREIGN KEY (id_matiere)     REFERENCES matiere(id)     ON DELETE CASCADE
+  id_eleve       INT NOT NULL,
+  id_matiere     INT,
+  id_prof        INT,
+  date_absence   DATE NOT NULL,
+  heure_debut    TIME,
+  heure_fin      TIME,
+  justifiee      BOOLEAN DEFAULT FALSE,
+  motif          VARCHAR(255),
+  date_creation  DATETIME DEFAULT NOW(),
+  FOREIGN KEY (id_eleve)   REFERENCES utilisateur(id) ON DELETE CASCADE,
+  FOREIGN KEY (id_matiere) REFERENCES matiere(id)     ON DELETE SET NULL,
+  FOREIGN KEY (id_prof)    REFERENCES utilisateur(id) ON DELETE SET NULL
 );
 
--- ============================================
---  DONNÉES DE TEST
---  Note : les mots de passe seront hashés via
---  bcryptjs dans l'application. Pour insérer
---  des données de test, utilisez la route
---  POST /api/auth/register
--- ============================================
+-- ── Table : evenement ────────────────────────
+CREATE TABLE IF NOT EXISTS evenement (
+  id            INT AUTO_INCREMENT PRIMARY KEY,
+  titre         VARCHAR(200) NOT NULL,
+  description   TEXT,
+  date_debut    DATETIME NOT NULL,
+  date_fin      DATETIME,
+  type          ENUM('examen','vacances','reunion','autre') DEFAULT 'autre',
+  id_classe     INT,
+  couleur       VARCHAR(7) DEFAULT '#6070f0',
+  date_creation DATETIME DEFAULT NOW(),
+  FOREIGN KEY (id_classe) REFERENCES classe(id) ON DELETE SET NULL
+);
 
-INSERT INTO classe (libelle) VALUES
-  ('CP'), ('CE1'), ('CE2'), ('CM1'), ('CM2');
+-- ── Colonne photo dans utilisateur ───────────
+ALTER TABLE utilisateur ADD COLUMN photo VARCHAR(255) DEFAULT NULL;
 
-INSERT INTO matiere (nom, id_classe) VALUES
-  ('Mathématiques', 1), ('Français', 1),
-  ('Mathématiques', 2), ('Sciences', 2);
+-- ── Données de test ───────────────────────────
+INSERT IGNORE INTO evenement (titre, description, date_debut, date_fin, type, couleur) VALUES
+  ('Examens du 2ème trimestre', 'Examens de fin de trimestre', '2025-03-24 08:00:00', '2025-03-28 17:00:00', 'examen', '#f43f5e'),
+  ('Vacances de Pâques', 'Congé scolaire', '2025-04-01 00:00:00', '2025-04-07 00:00:00', 'vacances', '#3a9660'),
+  ('Réunion des parents', 'Réunion parents-professeurs', '2025-03-20 18:00:00', '2025-03-20 20:00:00', 'reunion', '#f59e0b');
